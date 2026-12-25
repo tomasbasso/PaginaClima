@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { skyFromSnapshot } from '@/lib/sky/state'
 import { buildHeadline } from '@/lib/forecast/headline'
-import { applyLightning, kmToTown, observedStormAt, type Flash } from './lightning'
+import { applyLightning, currentLabel, kmToTown, observedStorm, type Flash } from './lightning'
 import type { HourlyPoint, WeatherSnapshot } from './types'
 
 // 2026-12-25 18:24 ART: storm over the town while the model said code 1 and 0 mm.
@@ -42,9 +43,18 @@ const snapshot: WeatherSnapshot = {
   confidence: [],
 }
 
-describe('observedStormAt', () => {
-  it('returns the latest nearby flash', () => {
-    expect(observedStormAt(storm, NOW)).toBe(NOW - 2 * MIN)
+const near = [at(4, 9.9), at(1, 13.6)]
+
+describe('observedStorm', () => {
+  it('tells a storm over the town from one around it', () => {
+    expect(observedStorm(storm, NOW)).toEqual({ kind: 'overhead', atMs: NOW - 2 * MIN })
+    expect(observedStorm(near, NOW)).toEqual({ kind: 'near', atMs: NOW - MIN })
+  })
+  it('downgrades to near once the close flashes are over 10 min old', () => {
+    expect(observedStorm([at(11, 2), at(12, 3), ...near], NOW)?.kind).toBe('near')
+  })
+  it('one close flash is not enough for overhead', () => {
+    expect(observedStorm([at(1, 2), ...near], NOW)?.kind).toBe('near')
   })
   it.each([
     ['no flashes', []],
@@ -52,7 +62,7 @@ describe('observedStormAt', () => {
     ['a storm 40 km away, at Santa Rosa', [at(1, 40), at(2, 41), at(3, 39)]],
     ['old flashes', [at(16, 2), at(20, 3)]],
   ])('is null with %s', (_, flashes) => {
-    expect(observedStormAt(flashes, NOW)).toBeNull()
+    expect(observedStorm(flashes, NOW)).toBeNull()
   })
 })
 
@@ -63,6 +73,13 @@ describe('applyLightning', () => {
     expect(s.hourly48.map((p) => p.weatherCode)).toEqual([95, 1, 1, 1, 1, 1])
     expect(buildHeadline(snapshot, new Date(NOW))).toBe('Tarde despejada')
     expect(buildHeadline(s, new Date(NOW))).toBe('Tormenta ahora')
+  })
+  it.each([1, 63, 95])('near: same words everywhere and no rain in the sky (model code %i)', (code) => {
+    const model = { ...snapshot, now: { ...snapshot.now!, weatherCode: code, precipMm: 2 } }
+    const s = applyLightning(model, near, NOW)
+    expect(currentLabel(s.now!, { night: false })).toBe('Tormenta cerca')
+    expect(buildHeadline(s, new Date(NOW))).toBe('Tormenta cerca')
+    expect(skyFromSnapshot(s, new Date(NOW)).weather).toBe('cubierto')
   })
   it('leaves the snapshot untouched without evidence', () => {
     expect(applyLightning(snapshot, [], NOW)).toBe(snapshot)

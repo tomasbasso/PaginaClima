@@ -148,7 +148,7 @@ describe('getWeatherSnapshot() status', () => {
 
     const s = await loadSnapshot()
 
-    expect(s.now).toMatchObject({ weatherCode: 95, stormSeenAt: iso(T0 - 2 * MIN) })
+    expect(s.now).toMatchObject({ weatherCode: 95, storm: 'overhead', stormSeenAt: iso(T0 - 2 * MIN) })
     const { skyFromSnapshot } = await import('@/lib/sky/state')
     expect(skyFromSnapshot(s, new Date(T0)).weather).toBe('tormenta')
     expect(s.sources[0].id).toBe('open-meteo')

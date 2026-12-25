@@ -9,10 +9,10 @@ import { RetryButton } from '@/components/client/RetryButton'
 import { getSolarPhase } from '@/lib/sky/phase'
 import { formatHHmm } from '@/lib/time'
 import { formatInt, formatTemp } from '@/lib/weather/format'
+import { currentLabel } from '@/lib/weather/lightning'
 import type { AhoraVariant } from '@/lib/weather/status'
 import type { WeatherSnapshot } from '@/lib/weather/types'
 import { describeWind } from '@/lib/weather/wind'
-import { describeWeather } from '@/lib/weather/wmo'
 
 const LABEL = 'text-[12px] font-semibold leading-[1.33] tracking-[0.14em] uppercase'
 const BODY = 'text-[15px] leading-[1.6]'
@@ -101,7 +101,7 @@ export function Ahora({
               renderedAt={renderedAt}
               autoRefresh={autoRefresh}
               suppressOutdatedNotice={resolved === 'degraded'}
-              stormSeen={now.stormSeenAt !== undefined}
+              stormSeen={now.storm !== undefined}
             />
           ) : null}
           {resolved === 'degraded' && fetchedAt ? (
@@ -152,7 +152,7 @@ function NowBlock({
   night?: boolean
 }) {
   const night = nightOverride ?? getSolarPhase(new Date(renderedAt)).phase === 'noche'
-  const weather = describeWeather(now.weatherCode, { night })
+  const stateLabel = currentLabel(now, { night })
   const wind = describeWind(now.windKmh, now.windDirDeg, now.gustKmh)
   const temp = formatTemp(now.tempC)
   // Secondary fields may be null upstream (WR-09): "—" in the data row, no sensación line.
@@ -187,10 +187,10 @@ function NowBlock({
         </p>
 
         <div className="flex flex-col items-end gap-2 pb-1 text-right" aria-hidden="true">
-          {weather.label ? (
+          {stateLabel ? (
             <p className={`${LABEL} flex items-center gap-2 text-ink`}>
               <span className="inline-block size-1.5 rotate-45 bg-accent" />
-              {weather.label}
+              {stateLabel}
             </p>
           ) : null}
           {feels !== null ? (
@@ -200,7 +200,7 @@ function NowBlock({
           ) : null}
         </div>
       </div>
-      {weather.label ? <p className="sr-only">{weather.label}</p> : null}
+      {stateLabel ? <p className="sr-only">{stateLabel}</p> : null}
 
       <dl className="mt-6 grid grid-cols-3 border-y border-ink/20">
         <DataItem

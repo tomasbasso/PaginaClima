@@ -5,7 +5,7 @@ import { SCHEMA_GEO, SITE_NAME, SITE_URL } from '@/lib/config'
 import { getSolarPhase } from '@/lib/sky/phase'
 import { formatTemp } from '@/lib/weather/format'
 import type { WeatherSnapshot } from '@/lib/weather/types'
-import { describeWeather } from '@/lib/weather/wmo'
+import { currentLabel } from '@/lib/weather/lightning'
 
 export const SITE_DESCRIPTION =
   'Clima en Winifreda, La Pampa, actualizado cada 10 minutos: temperatura actual, pronóstico por hora y a 7 días, probabilidad de lluvia y viento.'
@@ -131,6 +131,6 @@ export function ogSummary(snapshot: Pick<WeatherSnapshot, 'now'>, now: Date): Og
   return {
     place: 'Winifreda, La Pampa',
     temp: `${formatTemp(data.tempC)}°`,
-    label: describeWeather(data.weatherCode, { night }).label,
+    label: currentLabel(data, { night }),
   }
 }

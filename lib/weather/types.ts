@@ -36,7 +36,9 @@ export interface NowData {
   weatherCode: number
   isDay: 0 | 1
   precipMm: number | null
-  /** Set only when observed lightning decided weatherCode: instant of the latest nearby flash. */
+  /** Set only when observed lightning decided weatherCode: over the town, or around it. */
+  storm?: 'overhead' | 'near'
+  /** Instant of the latest nearby flash, set together with `storm`. */
   stormSeenAt?: string
 }
 

@@ -164,12 +164,14 @@ function fits(body: string, prefix: boolean): boolean {
 }
 
 export function buildHeadline(
-  s: Pick<WeatherSnapshot, 'hourly48'> & Partial<Pick<WeatherSnapshot, 'daily'>>,
+  s: Pick<WeatherSnapshot, 'hourly48'> & Partial<Pick<WeatherSnapshot, 'daily' | 'now'>>,
   now: Date,
 ): string | null {
   const h = localHour(now)
   const todayKey = localDateKey(now)
   const prefix = h >= 21
+  // Same words as the state label, so an observed storm nearby never reads as a clear afternoon.
+  if (!prefix && s.now?.storm === 'near') return 'Tormenta cerca'
   const target = prefix ? addDaysToKey(todayKey, 1) : todayKey
 
   const window = selectFutureHours(s.hourly48, now).filter((p) => dayKeyOf(p.time) === target)
