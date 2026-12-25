@@ -9,6 +9,8 @@ const HOUR = 60 * MIN
 export const OUTDATED_MS = 30 * MIN
 /** Client asks for fresh RSC data once the shown data is older than one TTL. */
 export const AUTO_REFRESH_MS = 15 * MIN
+/** An open page re-renders this often: one lightning TTL (config TTL.goesGlm). */
+export const VIEW_REFRESH_MS = 5 * MIN
 
 export function formatFreshness(ageMs: number, fetchedAt: Date): string {
   if (!(ageMs >= MIN)) return 'ACTUALIZADO RECIÉN' // also NaN and negative (clock skew)

@@ -1,9 +1,9 @@
 // /cielo (D-06, D-09): compact sky with the header and title, the 120px Pampa horizon, and the
-// blocks on ground (D-06: Sol y luna → Lluvia acumulada → Satélite). ISR: no
-// query params (that would make the page dynamic and hit the cache per visit), never throws
-// (DATA-03). The snapshot only drives the sky; sun and moon are local suncalc math, no network.
+// blocks on ground (D-06: Sol y luna → Lluvia acumulada → Satélite). Rendered per
+// visit over cached sources, never throws (DATA-03). The snapshot only drives the sky; sun and moon are local suncalc math, no network.
 // Rain comes from server-cached ERA5 + past_days (getRainData never throws; D-10). The satellite
 // pass comes from the server-cached GIBS adapter (getSatelliteSafe returns null on failure; D-07).
+import { connection } from 'next/server'
 import { LluviaAcumulada } from '@/components/cielo/LluviaAcumulada'
 import { Satelite } from '@/components/cielo/Satelite'
 import { SolLuna } from '@/components/cielo/SolLuna'
@@ -19,8 +19,6 @@ import { skyFromSnapshot } from '@/lib/sky/state'
 import { sunDay } from '@/lib/sky/sun'
 import { getWeatherSnapshot } from '@/lib/weather/snapshot'
 
-export const revalidate = 600
-
 export const metadata = pageMetadata({
   path: '/cielo',
   title: { absolute: 'Lluvia, satélite, sol y luna en Winifreda' },
@@ -29,12 +27,13 @@ export const metadata = pageMetadata({
 })
 
 export default async function CieloPage() {
+  await connection() // rendered per visit: ISR handed the first visitor whatever was last built
   const [snapshot, rain, latest] = await Promise.all([
     getWeatherSnapshot(),
     getRainData(),
     getSatelliteSafe(),
   ])
-  const now = new Date() // server render instant (ISR)
+  const now = new Date() // server render instant
   const sky = skyFromSnapshot(snapshot, now)
 
   return (

@@ -101,6 +101,7 @@ export function Ahora({
               renderedAt={renderedAt}
               autoRefresh={autoRefresh}
               suppressOutdatedNotice={resolved === 'degraded'}
+              stormSeen={now.stormSeenAt !== undefined}
             />
           ) : null}
           {resolved === 'degraded' && fetchedAt ? (

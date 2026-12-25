@@ -13,11 +13,15 @@ const mocks = vi.hoisted(() => ({
   getOpenMeteoEnsembleFresh: vi.fn(),
   getOpenMeteoModels: vi.fn(),
   getOpenMeteoModelsFresh: vi.fn(),
+  getLightning: vi.fn(),
 }))
 
 vi.mock('@/lib/sources/openMeteoForecast', () => ({
   getOpenMeteoForecast: mocks.getOpenMeteoForecast,
   getOpenMeteoForecastFresh: mocks.getOpenMeteoForecastFresh,
+}))
+vi.mock('@/lib/sources/goesGlm', () => ({
+  getLightning: mocks.getLightning,
 }))
 vi.mock('@/lib/sources/metNorway', () => ({ getMetNorway: mocks.getMetNorway }))
 vi.mock('@/lib/sources/openMeteoEnsemble', () => ({
@@ -82,6 +86,8 @@ describe('getWeatherSnapshot() status', () => {
     mocks.getOpenMeteoModels.mockReset()
     mocks.getOpenMeteoModelsFresh.mockReset()
     mocks.getOpenMeteoModels.mockResolvedValue(mods(T0 - 5 * MIN))
+    mocks.getLightning.mockReset()
+    mocks.getLightning.mockResolvedValue({ data: [], fetchedAt: iso(T0) })
   })
 
   afterEach(() => {
@@ -133,6 +139,31 @@ describe('getWeatherSnapshot() status', () => {
     })
     expect(selectAhoraVariant(s)).toBe('empty')
     expect(mocks.getOpenMeteoForecastFresh).not.toHaveBeenCalled()
+  })
+
+  it('observed lightning wins over a clear model everywhere the state is read', async () => {
+    mocks.getOpenMeteoForecast.mockResolvedValue(om(T0 - 5 * MIN))
+    const flashes = [2, 4].map((min) => ({ atMs: T0 - min * MIN, km: 3 }))
+    mocks.getLightning.mockResolvedValue({ data: flashes, fetchedAt: iso(T0 - MIN) })
+
+    const s = await loadSnapshot()
+
+    expect(s.now).toMatchObject({ weatherCode: 95, stormSeenAt: iso(T0 - 2 * MIN) })
+    const { skyFromSnapshot } = await import('@/lib/sky/state')
+    expect(skyFromSnapshot(s, new Date(T0)).weather).toBe('tormenta')
+    expect(s.sources[0].id).toBe('open-meteo')
+  })
+
+  it('lightning source down: the model stands and the page stays normal', async () => {
+    mocks.getOpenMeteoForecast.mockResolvedValue(om(T0 - 5 * MIN))
+    mocks.getLightning.mockRejectedValue(await sourceError('goes-glm', 'timeout'))
+
+    const s = await loadSnapshot()
+
+    expect(s.now?.weatherCode).toBe(fixture.current.weather_code)
+    expect(s.now?.stormSeenAt).toBeUndefined()
+    expect(s.sources[4]).toMatchObject({ id: 'goes-glm', status: 'error', errorCode: 'timeout' })
+    expect(selectAhoraVariant(s)).toBe('normal')
   })
 
   it('MET rejected only: Open-Meteo unaffected', async () => {
@@ -421,7 +452,7 @@ describe('getWeatherSnapshot() WEATHER_FAULT (D-13)', () => {
       vi.stubEnv('VERCEL_ENV', 'production')
       const s = await loadSnapshot()
       expect(s.now).not.toBeNull()
-      expect(s.sources.map((x) => x.status)).toEqual(['ok', 'ok', 'ok', 'ok'])
+      expect(s.sources.map((x) => x.status)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok'])
       expect(s.sources[0].fetchedAt).toBe(iso(T0 - 5 * MIN))
       expect(s.confidence[0]).toMatchObject({ verdict: 'coinciden', voters: 4 })
       expect(s.confidence[0].ensemble).not.toBeNull()
@@ -431,7 +462,7 @@ describe('getWeatherSnapshot() WEATHER_FAULT (D-13)', () => {
   it('ignores an unknown fault value', async () => {
     vi.stubEnv('WEATHER_FAULT', 'everything-on-fire')
     const s = await loadSnapshot()
-    expect(s.sources.map((x) => x.status)).toEqual(['ok', 'ok', 'ok', 'ok'])
+    expect(s.sources.map((x) => x.status)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok'])
     expect(s.now).not.toBeNull()
   })
 })

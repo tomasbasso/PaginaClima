@@ -3,6 +3,7 @@ import { cache } from 'react'
 import { TTL } from '@/lib/config'
 import { verdictFor, type ModelsDay } from '@/lib/forecast/agreement'
 import type { EnsembleDay } from '@/lib/forecast/ensemble'
+import { getLightning } from '@/lib/sources/goesGlm'
 import { getMetNorway } from '@/lib/sources/metNorway'
 import { getOpenMeteoEnsemble, getOpenMeteoEnsembleFresh } from '@/lib/sources/openMeteoEnsemble'
 import { getOpenMeteoForecast, getOpenMeteoForecastFresh } from '@/lib/sources/openMeteoForecast'
@@ -10,6 +11,7 @@ import { getOpenMeteoModels, getOpenMeteoModelsFresh } from '@/lib/sources/openM
 import { SourceError } from '@/lib/sources/errors'
 import { readThrough, type ReadThroughResult } from '@/lib/sources/readThrough'
 import { normalizeForecast } from './normalize'
+import { applyLightning } from './lightning'
 import { applyFault, readFault } from './faults'
 import { deriveSourceStatus } from './status'
 import type { DayConfidence, SourceId, SourceInfo, WeatherSnapshot } from './types'
@@ -59,11 +61,13 @@ function buildConfidence(ensembleDays: EnsembleDay[], modelsDays: ModelsDay[]): 
  * refreshError, never from age (checker revision; see plan 06 Design note).
  * MET Norway gets no read-through (ToS: no repeat before `Expires`, Pitfall 7) and only feeds
  * sources[] in phase 1 (D-05). An ensemble or models failure only touches `confidence` (D-17).
+ * Observed lightning is applied here, once, so label, sky and headline cannot disagree; if that
+ * source fails the model stands.
  */
 export const getWeatherSnapshot = cache(async (): Promise<WeatherSnapshot> => {
   const nowMs = Date.now()
   const generatedAt = new Date(nowMs).toISOString()
-  const [om, met, ensemble, models] = await Promise.allSettled([
+  const [om, met, ensemble, models, lightning] = await Promise.allSettled([
     readThrough({
       getCached: getOpenMeteoForecast,
       getFresh: getOpenMeteoForecastFresh,
@@ -83,11 +87,13 @@ export const getWeatherSnapshot = cache(async (): Promise<WeatherSnapshot> => {
       ttlS: TTL.openMeteoModels,
       nowMs,
     }),
+    getLightning(Math.floor(nowMs / (TTL.goesGlm * 1000))).then((value) => ({ value })),
   ])
 
   const omInfo = infoFrom('open-meteo', om)
   const ensembleInfo = infoFrom('open-meteo-ensemble', ensemble)
   const modelsInfo = infoFrom('open-meteo-models', models)
+  const lightningInfo = infoFrom('goes-glm', lightning)
 
   let metInfo: SourceInfo
   if (met.status === 'fulfilled') {
@@ -98,7 +104,7 @@ export const getWeatherSnapshot = cache(async (): Promise<WeatherSnapshot> => {
     metInfo = { id: 'met-norway', status: 'error', fetchedAt: null, errorCode }
   }
 
-  const sources = [omInfo, metInfo, ensembleInfo, modelsInfo]
+  const sources = [omInfo, metInfo, ensembleInfo, modelsInfo, lightningInfo]
   const confidence = buildConfidence(
     ensemble.status === 'fulfilled' ? ensemble.value.value.data : [],
     models.status === 'fulfilled' ? models.value.value.data : [],
@@ -108,6 +114,9 @@ export const getWeatherSnapshot = cache(async (): Promise<WeatherSnapshot> => {
     built = { generatedAt, ...normalizeForecast(om.value.value.data), sources, confidence }
   } else {
     built = { generatedAt, now: null, hourly48: [], daily: [], sources, confidence }
+  }
+  if (lightning.status === 'fulfilled') {
+    built = applyLightning(built, lightning.value.value.data, nowMs)
   }
   const fault = readFault({
     VERCEL_ENV: process.env.VERCEL_ENV,

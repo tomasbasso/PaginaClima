@@ -1,3 +1,4 @@
+import { connection } from 'next/server'
 import { Ahora } from '@/components/Ahora'
 import { Hero } from '@/components/Hero'
 import { MeteogramSection } from '@/components/MeteogramSection'
@@ -9,21 +10,20 @@ import { localDateKey } from '@/lib/time'
 import { getWeatherSnapshot } from '@/lib/weather/snapshot'
 import { selectAhoraVariant } from '@/lib/weather/status'
 
-export const revalidate = 600
-
 export const metadata = pageMetadata({
   path: '/',
   title: { absolute: HOME_TITLE },
   description: SITE_DESCRIPTION,
 })
 
-// Never fails: getWeatherSnapshot() resolves even with every source down, so the build and ISR
-// regenerations survive upstream outages (DATA-03). Without `now` the sky uses the solar phase.
+// Never fails: getWeatherSnapshot() resolves even with every source down (DATA-03). The sources
+// stay in the Data Cache, so a visit does not mean an upstream request. Without `now` the sky uses the solar phase.
 export default async function Page() {
+  await connection() // rendered per visit: ISR handed the first visitor whatever was last built
   const snapshot = await getWeatherSnapshot()
-  const now = new Date() // server render instant (ISR)
+  const now = new Date() // server render instant
   const renderedAt = now.toISOString()
-  // Recomputed on every ISR render, so it follows the forecast (D-16). null → no slot (D-13).
+  // Recomputed on every render, so it follows the forecast (D-16). null → no slot (D-13).
   const headline = buildHeadline(snapshot, now) ?? undefined
   const sky = skyFromSnapshot(snapshot, now)
   const variant = selectAhoraVariant(snapshot)

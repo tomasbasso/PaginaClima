@@ -1,6 +1,7 @@
 // /pronostico (FCST-02): compact sky with the header and title, the 120px Pampa horizon, and the
-// 7/14-day list on ground. ISR over the same cached snapshot as the home: no query params (that
-// would make the page dynamic and hit the cache per visit), never throws (DATA-03).
+// 7/14-day list on ground. Rendered per visit over the same cached snapshot as the home, never
+// throws (DATA-03).
+import { connection } from 'next/server'
 import { Hero } from '@/components/Hero'
 import { NoData } from '@/components/NoData'
 import { Pronostico } from '@/components/Pronostico'
@@ -13,8 +14,6 @@ import { skyFromSnapshot } from '@/lib/sky/state'
 import { getWeatherSnapshot } from '@/lib/weather/snapshot'
 import { selectAhoraVariant } from '@/lib/weather/status'
 
-export const revalidate = 600
-
 // Absolute titles (not the layout template) keep them within 60 chars.
 export const metadata = pageMetadata({
   path: '/pronostico',
@@ -24,8 +23,9 @@ export const metadata = pageMetadata({
 })
 
 export default async function PronosticoPage() {
+  await connection() // rendered per visit: ISR handed the first visitor whatever was last built
   const snapshot = await getWeatherSnapshot()
-  const now = new Date() // server render instant (ISR)
+  const now = new Date() // server render instant
   const renderedAt = now.toISOString()
   const sky = skyFromSnapshot(snapshot, now)
   const variant = selectAhoraVariant(snapshot)

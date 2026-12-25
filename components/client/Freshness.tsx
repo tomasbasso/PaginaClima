@@ -7,7 +7,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Notice } from '@/components/Notice'
-import { formatFreshness, isOutdated, shouldTriggerAutoRefresh } from '@/lib/weather/freshness'
+import {
+  VIEW_REFRESH_MS,
+  formatFreshness,
+  isOutdated,
+  shouldTriggerAutoRefresh,
+} from '@/lib/weather/freshness'
 
 const LABEL = 'text-[12px] font-semibold leading-[1.33] tracking-[0.14em] uppercase'
 
@@ -16,11 +21,14 @@ export function Freshness({
   renderedAt,
   suppressOutdatedNotice = false,
   autoRefresh = true,
+  stormSeen = false,
 }: {
   fetchedAt: string
   renderedAt: string
   suppressOutdatedNotice?: boolean
   autoRefresh?: boolean
+  /** the state on screen comes from observed lightning, not from the model */
+  stormSeen?: boolean
 }) {
   const router = useRouter()
   // First render uses the server's renderedAt: SSR and hydration produce the same text.
@@ -72,6 +80,24 @@ export function Freshness({
     }
   }, [fetchedAt, autoRefresh, router])
 
+  // The current state can change well before the forecast does (lightning): re-render every
+  // VIEW_REFRESH_MS while visible. A successful refresh brings a new renderedAt.
+  useEffect(() => {
+    if (!autoRefresh) return
+    let last = Date.parse(renderedAt)
+    const maybeRefresh = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < VIEW_REFRESH_MS) return
+      last = Date.now()
+      router.refresh()
+    }
+    const interval = setInterval(maybeRefresh, 60_000)
+    document.addEventListener('visibilitychange', maybeRefresh)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', maybeRefresh)
+    }
+  }, [renderedAt, autoRefresh, router])
+
   const ageMs = now - Date.parse(fetchedAt)
   const outdated = isOutdated(ageMs)
 
@@ -82,7 +108,9 @@ export function Freshness({
           <span aria-live="off" className={outdated ? 'text-peach' : undefined}>
             {formatFreshness(ageMs, new Date(fetchedAt))}
           </span>
-          <span>ESTIMADO POR MODELO</span>
+          <span>
+            {stormSeen ? 'TORMENTA VISTA POR SATÉLITE · RESTO ESTIMADO POR MODELO' : 'ESTIMADO POR MODELO'}
+          </span>
         </p>
         <p className={LABEL}>
           <a
@@ -93,6 +121,7 @@ export function Freshness({
           >
             DATOS: OPEN-METEO.COM
           </a>
+          {stormSeen ? <span className="text-ink/75"> · RAYOS: NOAA GOES-19</span> : null}
         </p>
       </div>
       {outdated && !suppressOutdatedNotice ? (

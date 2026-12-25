@@ -93,6 +93,7 @@ Progress: [██████████] 100%
 | 261026-g5s | SEO técnico para Search Console: metadata, robots, sitemap, manifest, OG dinámica, JSON-LD y h1 duplicado | 2026-10-26 | [261026-g5s-seo-tecnico-para-search-console-metadata](./quick/261026-g5s-seo-tecnico-para-search-console-metadata/) |
 | 261102-gtn | Tratar como falla las respuestas incompletas de Open-Meteo | 2026-11-02 | [261102-gtn-tratar-como-falla-las-respuestas-incompl](./quick/261102-gtn-tratar-como-falla-las-respuestas-incompl/) |
 | 261102-h77 | Etiqueta del pico de lluvia del meteograma en mm/h | 2026-11-02 | [261102-h77-etiqueta-pico-lluvia-mm-h](./quick/261102-h77-etiqueta-pico-lluvia-mm-h/) |
+| 261225-ltg | Estado actual veraz: los rayos observados por GOES-19 ganan sobre el modelo; páginas sin ISR | 2026-12-25 | [261225-ltg-estado-actual-veraz-rayos-goes](./quick/261225-ltg-estado-actual-veraz-rayos-goes/) |
 
 ### Decisions
 

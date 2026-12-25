@@ -27,6 +27,8 @@ export const TTL = {
   openMeteoForecast: 900,
   metNorway: 2100,
   page: 600,
+  /** Lightning decides the current state, so it is the shortest one. */
+  goesGlm: 300,
   /** ERA5 updates once a day: 6 h keeps the ~455-day archive request cheap (D-10). */
   openMeteoArchive: 21_600,
   openMeteoRecentRain: 1_800,
@@ -179,6 +181,9 @@ export const MIN_CONFIDENCE_DAYS = 12
  * `…_v0_NRT_ZENJPEG` no longer exists (verified in GetCapabilities 2026-10-25).
  */
 export const GIBS_LAYER = 'GOES-East_ABI_Band13_Clean_Infrared'
+
+/** NOAA open data: GOES-19 (GOES-East) files on S3, no key. */
+export const GLM_BUCKET_URL = 'https://noaa-goes19.s3.amazonaws.com'
 
 /** EPSG:3857 bbox (minx, miny, maxx, maxy): 800 km on a side, centered on Winifreda. */
 export const GIBS_BBOX_3857 = [-7645928, -4828193, -6654173, -3836438] as const

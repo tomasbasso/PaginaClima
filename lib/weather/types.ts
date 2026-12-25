@@ -11,6 +11,7 @@ export type SourceId =
   | 'nasa-gibs'
   | 'open-meteo-ensemble'
   | 'open-meteo-models'
+  | 'goes-glm'
 
 /** 'stale' = a refresh attempt actually failed (never mere age). */
 export type SourceStatus = 'ok' | 'stale' | 'error'
@@ -35,6 +36,8 @@ export interface NowData {
   weatherCode: number
   isDay: 0 | 1
   precipMm: number | null
+  /** Set only when observed lightning decided weatherCode: instant of the latest nearby flash. */
+  stormSeenAt?: string
 }
 
 export interface HourlyPoint {
